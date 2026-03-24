@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manuscript</title>
+<style>
+  :root {
+    --bg: #faf8f4;
+    --bg-secondary: #f0ece4;
+    --text: #2c2825;
+    --text-muted: #6b6259;
+    --accent: #8b4513;
+    --accent-light: #c4956a;
+    --border: #d8d0c4;
+    --code-bg: #eee8dd;
+    --blockquote-border: #c4956a;
+    --shadow: rgba(44, 40, 37, 0.08);
+    --link: #6b3a1f;
+    --table-stripe: #f4f0e8;
+    --dropzone-bg: rgba(139, 69, 19, 0.04);
+    --dropzone-border: #c4956a;
+  }
+
+  .dark {
+    --bg: #1e1c1a;
+    --bg-secondary: #2a2725;
+    --text: #e0dbd4;
+    --text-muted: #9a9189;
+    --accent: #d4a574;
+    --accent-light: #8b6f50;
+    --border: #3d3935;
+    --code-bg: #2a2725;
+    --blockquote-border: #8b6f50;
+    --shadow: rgba(0, 0, 0, 0.3);
+    --link: #d4a574;
+    --table-stripe: #252220;
+    --dropzone-bg: rgba(212, 165, 116, 0.04);
+    --dropzone-border: #8b6f50;
+  }
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: Georgia, 'Palatino Linotype', 'Book Antiqua', Palatino, 'Times New Roman', serif;
+    font-size: 17px;
+    line-height: 1.75;
+    transition: background 0.4s ease, color 0.4s ease;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* ── Top bar ── */
+  .toolbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 32px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    transition: background 0.4s ease, border-color 0.4s ease;
+  }
+
+  .toolbar-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .toolbar-title {
+    font-family: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+    font-size: 14px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  .filename {
+    font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', 'JetBrains Mono', Menlo, Consolas, monospace;
+    font-size: 12px;
+    color: var(--accent);
+    background: var(--code-bg);
+    padding: 3px 10px;
+    border-radius: 3px;
+    display: none;
+  }
+
+  .filename.visible { display: inline-block; }
+
+  .toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    padding: 6px 14px;
+    font-family: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-radius: 3px;
+    transition: all 0.2s ease;
+  }
+
+  .btn:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: var(--dropzone-bg);
+  }
+
+  .theme-toggle {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    font-size: 15px;
+    line-height: 1;
+  }
+
+  /* ── Drop zone (initial state) ── */
+  .dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(100vh - 60px);
+    margin-top: 60px;
+    padding: 60px 32px;
+    cursor: pointer;
+    transition: background 0.3s ease;
+  }
+
+  .dropzone.drag-over {
+    background: var(--dropzone-bg);
+  }
+
+  .dropzone.hidden { display: none; }
+
+  .drop-icon {
+    width: 80px;
+    height: 80px;
+    border: 2px dashed var(--dropzone-border);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 28px;
+    transition: border-color 0.3s ease, transform 0.3s ease;
+  }
+
+  .drag-over .drop-icon {
+    border-color: var(--accent);
+    transform: scale(1.08);
+  }
+
+  .drop-icon svg {
+    width: 28px;
+    height: 28px;
+    stroke: var(--accent-light);
+    fill: none;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .drop-label {
+    font-family: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+    font-size: 15px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .drop-hint {
+    font-size: 13px;
+    color: var(--text-muted);
+    opacity: 0.6;
+  }
+
+  input[type="file"] { display: none; }
+
+  /* ── Document area ── */
+  .document {
+    display: none;
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 100px 32px 120px;
+  }
+
+  .document.visible { display: block; }
+
+  /* ── Typography ── */
+  .document h1,
+  .document h2,
+  .document h3,
+  .document h4,
+  .document h5,
+  .document h6 {
+    font-family: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+    font-weight: 400;
+    color: var(--text);
+    line-height: 1.25;
+    margin-top: 2.4em;
+    margin-bottom: 0.6em;
+  }
+
+  .document h1:first-child,
+  .document h2:first-child,
+  .document h3:first-child {
+    margin-top: 0;
+  }
+
+  .document h1 {
+    font-size: 2.2em;
+    letter-spacing: -0.01em;
+    padding-bottom: 0.35em;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .document h2 {
+    font-size: 1.55em;
+    letter-spacing: 0.01em;
+  }
+
+  .document h3 {
+    font-size: 1.2em;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    font-variant: small-caps;
+    color: var(--accent);
+  }
+
+  .document h4 {
+    font-size: 1.05em;
+    font-style: italic;
+    color: var(--text-muted);
+  }
+
+  .document h5, .document h6 {
+    font-size: 0.92em;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .document p {
+    margin-bottom: 1.2em;
+  }
+
+  .document strong {
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .document em {
+    font-style: italic;
+  }
+
+  .document a {
+    color: var(--link);
+    text-decoration: none;
+    border-bottom: 1px solid var(--accent-light);
+    transition: border-color 0.2s ease;
+  }
+
+  .document a:hover {
+    border-bottom-color: var(--accent);
+  }
+
+  /* ── Lists ── */
+  .document ul, .document ol {
+    margin-bottom: 1.2em;
+    padding-left: 1.6em;
+  }
+
+  .document li {
+    margin-bottom: 0.35em;
+  }
+
+  .document li > ul, .document li > ol {
+    margin-top: 0.35em;
+    margin-bottom: 0.35em;
+  }
+
+  .document ul {
+    list-style: disc;
+  }
+
+  .document ul ul {
+    list-style: circle;
+  }
+
+  /* ── Blockquote ── */
+  .document blockquote {
+    margin: 1.8em 0;
+    padding: 0.8em 1.4em;
+    border-left: 3px solid var(--blockquote-border);
+    background: var(--bg-secondary);
+    font-style: italic;
+    color: var(--text-muted);
+    border-radius: 0 4px 4px 0;
+  }
+
+  .document blockquote p:last-child { margin-bottom: 0; }
+
+  /* ── Code ── */
+  .document code {
+    font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', 'JetBrains Mono', Menlo, Consolas, monospace;
+    font-size: 0.85em;
+    background: var(--code-bg);
+    padding: 0.15em 0.4em;
+    border-radius: 3px;
+  }
+
+  .document pre {
+    margin: 1.8em 0;
+    padding: 1.2em 1.4em;
+    background: var(--code-bg);
+    border-radius: 4px;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+  }
+
+  .document pre code {
+    background: none;
+    padding: 0;
+    font-size: 0.84em;
+    line-height: 1.6;
+  }
+
+  /* ── Table ── */
+  .document table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.8em 0;
+    font-size: 0.94em;
+  }
+
+  .document th {
+    font-family: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-size: 0.82em;
+    text-align: left;
+    padding: 10px 14px;
+    border-bottom: 2px solid var(--border);
+    color: var(--text-muted);
+  }
+
+  .document td {
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .document tr:nth-child(even) td {
+    background: var(--table-stripe);
+  }
+
+  /* ── Horizontal rule ── */
+  .document hr {
+    border: none;
+    height: 1px;
+    background: var(--border);
+    margin: 2.8em auto;
+    max-width: 200px;
+  }
+
+  /* ── Images ── */
+  .document img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 4px;
+    margin: 1.4em 0;
+  }
+
+  /* ── Print ── */
+  @media print {
+    @page {
+      margin: 1.8cm 2cm;
+    }
+
+    .toolbar { display: none !important; }
+    .dropzone { display: none !important; }
+
+    .document {
+      padding: 0;
+      max-width: none;
+      margin: 0;
+    }
+
+    .document.visible {
+      animation: none;
+    }
+
+    body {
+      background: white !important;
+      color: #1a1a1a !important;
+      font-size: 11pt;
+      line-height: 1.6;
+    }
+
+    .document h1, .document h2, .document h3, .document h4, .document h5, .document h6 {
+      page-break-after: avoid;
+      break-after: avoid;
+      color: #1a1a1a;
+    }
+
+    .document h1 { border-bottom-color: #ccc; }
+    .document h3 { color: #555; }
+    .document h4 { color: #666; }
+
+    .document p, .document li {
+      orphans: 3;
+      widows: 3;
+    }
+
+    .document a {
+      color: #1a1a1a;
+      border-bottom: none;
+      text-decoration: none;
+    }
+
+    .document pre, .document code {
+      background: #f5f5f5;
+    }
+
+    .document pre {
+      page-break-inside: avoid;
+      break-inside: avoid;
+      border-color: #ddd;
+    }
+
+    .document table {
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    .document blockquote {
+      background: #f5f5f5;
+      border-left-color: #999;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    .document img {
+      page-break-inside: avoid;
+      break-inside: avoid;
+      max-width: 100%;
+    }
+
+    .document strong { color: #1a1a1a; }
+  }
+
+  /* ── Fade-in animation ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .document.visible {
+    animation: fadeUp 0.5s ease forwards;
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="toolbar-left">
+    <span class="toolbar-title">Manuscript</span>
+    <span class="filename" id="filename"></span>
+  </div>
+  <div class="toolbar-actions">
+    <button class="btn" id="openBtn">Open File</button>
+    <button class="btn" id="rerenderBtn" style="display:none" title="Re-render (Ctrl+R)">Re-render</button>
+    <button class="btn theme-toggle" id="themeBtn" title="Toggle dark mode">&#9790;</button>
+  </div>
+</div>
+
+<div class="dropzone" id="dropzone">
+  <div class="drop-icon">
+    <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+  </div>
+  <div class="drop-label">Drop a Markdown file</div>
+  <div class="drop-hint">or click anywhere to browse</div>
+</div>
+
+<input type="file" id="fileInput" accept=".md,.markdown,.txt">
+
+<div class="document" id="document"></div>
+
+<script>
+// ── Markdown Parser ──
+function parseMarkdown(src) {
+  // Normalize line endings
+  src = src.replace(/\r\n?/g, '\n');
+
+  // Strip YAML frontmatter
+  src = src.replace(/^---\n[\s\S]*?\n---\n?/, '');
+
+  // Parse block-level elements
+  return parseBlocks(src);
+}
+
+function parseBlocks(src) {
+  let out = '';
+  const lines = src.split('\n');
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+
+    // Blank line
+    if (/^\s*$/.test(line)) { i++; continue; }
+
+    // Fenced code block
+    const fenceMatch = line.match(/^(`{3,}|~{3,})(\S*)/);
+    if (fenceMatch) {
+      const fence = fenceMatch[1][0];
+      const fenceLen = fenceMatch[1].length;
+      const lang = fenceMatch[2];
+      let code = '';
+      i++;
+      while (i < lines.length) {
+        if (lines[i].match(new RegExp('^' + fence.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '{' + fenceLen + ',}\\s*$'))) { i++; break; }
+        code += (code ? '\n' : '') + lines[i];
+        i++;
+      }
+      out += '<pre><code' + (lang ? ' class="language-' + escapeHtml(lang) + '"' : '') + '>' + escapeHtml(code) + '</code></pre>';
+      continue;
+    }
+
+    // Heading (ATX)
+    const headingMatch = line.match(/^(#{1,6})\s+(.+?)(?:\s+#+)?$/);
+    if (headingMatch) {
+      const level = headingMatch[1].length;
+      out += '<h' + level + '>' + parseInline(headingMatch[2].trim()) + '</h' + level + '>';
+      i++; continue;
+    }
+
+    // Horizontal rule
+    if (/^(\*{3,}|-{3,}|_{3,})\s*$/.test(line)) {
+      out += '<hr>';
+      i++; continue;
+    }
+
+    // Blockquote
+    if (/^>\s?/.test(line)) {
+      let bqLines = [];
+      while (i < lines.length && (/^>\s?/.test(lines[i]) || (/^\s*\S/.test(lines[i]) && !/^\s*$/.test(lines[i]) && !/^#{1,6}\s/.test(lines[i])))) {
+        if (/^>\s?/.test(lines[i])) {
+          bqLines.push(lines[i].replace(/^>\s?/, ''));
+        } else {
+          bqLines.push(lines[i]);
+        }
+        i++;
+      }
+      out += '<blockquote>' + parseBlocks(bqLines.join('\n')) + '</blockquote>';
+      continue;
+    }
+
+    // Table
+    if (i + 1 < lines.length && /^\|/.test(line) && /^\|[\s:]*-+[\s:]*/.test(lines[i + 1])) {
+      const headers = parseTableRow(line);
+      const alignRow = lines[i + 1];
+      const aligns = parseTableAlign(alignRow);
+      let tableOut = '<table><thead><tr>';
+      for (let h = 0; h < headers.length; h++) {
+        const align = aligns[h] ? ' style="text-align:' + aligns[h] + '"' : '';
+        tableOut += '<th' + align + '>' + parseInline(headers[h]) + '</th>';
+      }
+      tableOut += '</tr></thead><tbody>';
+      i += 2;
+      while (i < lines.length && /^\|/.test(lines[i])) {
+        const cells = parseTableRow(lines[i]);
+        tableOut += '<tr>';
+        for (let c = 0; c < headers.length; c++) {
+          const align = aligns[c] ? ' style="text-align:' + aligns[c] + '"' : '';
+          tableOut += '<td' + align + '>' + parseInline(cells[c] || '') + '</td>';
+        }
+        tableOut += '</tr>';
+        i++;
+      }
+      tableOut += '</tbody></table>';
+      out += tableOut;
+      continue;
+    }
+
+    // Unordered list
+    if (/^(\s*)([-*+])\s+/.test(line)) {
+      out += parseList(lines, i, 'ul');
+      // Skip past list (including nested items of either type)
+      while (i < lines.length && (/^\s*([-*+]|\d+[.)])\s+/.test(lines[i]) || /^\s+\S/.test(lines[i]) || /^\s*$/.test(lines[i]))) {
+        if (/^\s*$/.test(lines[i]) && i + 1 < lines.length && !/^\s*([-*+]|\d+[.)])\s+/.test(lines[i+1]) && !/^\s+\S/.test(lines[i+1])) break;
+        i++;
+      }
+      continue;
+    }
+
+    // Ordered list
+    if (/^(\s*)\d+[.)]\s+/.test(line)) {
+      out += parseList(lines, i, 'ol');
+      while (i < lines.length && (/^\s*([-*+]|\d+[.)])\s+/.test(lines[i]) || /^\s+\S/.test(lines[i]) || /^\s*$/.test(lines[i]))) {
+        if (/^\s*$/.test(lines[i]) && i + 1 < lines.length && !/^\s*([-*+]|\d+[.)])\s+/.test(lines[i+1]) && !/^\s+\S/.test(lines[i+1])) break;
+        i++;
+      }
+      continue;
+    }
+
+    // Paragraph
+    let para = '';
+    while (i < lines.length && !/^\s*$/.test(lines[i]) && !/^#{1,6}\s/.test(lines[i]) && !/^(\*{3,}|-{3,}|_{3,})\s*$/.test(lines[i]) && !/^>\s/.test(lines[i]) && !/^(`{3,}|~{3,})/.test(lines[i]) && !/^\|/.test(lines[i]) && !/^\s*[-*+]\s+/.test(lines[i]) && !/^\s*\d+[.)]\s+/.test(lines[i])) {
+      para += (para ? '\n' : '') + lines[i];
+      i++;
+    }
+    if (para) out += '<p>' + parseInline(para) + '</p>';
+  }
+
+  return out;
+}
+
+function parseList(lines, start, type) {
+  // Collect items with their indentation levels and content
+  const items = [];
+  let i = start;
+  const anyListPattern = /^(\s*)([-*+]|\d+[.)])\s+(.*)/;
+
+  while (i < lines.length) {
+    const m = lines[i].match(anyListPattern);
+    if (m) {
+      const indent = m[1].length;
+      const marker = m[2];
+      const content = m[3];
+      const itemType = /[-*+]/.test(marker) ? 'ul' : 'ol';
+      items.push({ indent, content, itemType });
+      i++;
+      // Continuation lines (indented text that isn't a new list item)
+      while (i < lines.length && /^\s+\S/.test(lines[i]) && !lines[i].match(anyListPattern)) {
+        items[items.length - 1].content += ' ' + lines[i].trim();
+        i++;
+      }
+    } else if (/^\s*$/.test(lines[i])) {
+      i++;
+      if (i >= lines.length || !lines[i].match(anyListPattern)) break;
+    } else {
+      break;
+    }
+  }
+
+  // Build nested list HTML from flat items with indent levels
+  function buildList(items, pos, baseIndent) {
+    let out = '';
+    while (pos < items.length && items[pos].indent >= baseIndent) {
+      const item = items[pos];
+      if (item.indent > baseIndent) {
+        // Nested list — attach to previous <li>
+        const nestedType = item.itemType;
+        let nested = '<' + nestedType + '>';
+        const result = buildList(items, pos, item.indent);
+        nested += result.html;
+        nested += '</' + nestedType + '>';
+        // Append to previous li
+        out = out.replace(/<\/li>$/, nested + '</li>');
+        pos = result.pos;
+      } else {
+        out += '<li>' + parseInline(item.content) + '</li>';
+        pos++;
+      }
+    }
+    return { html: out, pos: pos };
+  }
+
+  const result = buildList(items, 0, items.length > 0 ? items[0].indent : 0);
+  return '<' + type + '>' + result.html + '</' + type + '>';
+}
+
+function parseTableRow(line) {
+  return line.replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+}
+
+function parseTableAlign(line) {
+  return line.replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => {
+    c = c.trim();
+    if (/^:-+:$/.test(c)) return 'center';
+    if (/^-+:$/.test(c)) return 'right';
+    if (/^:-+$/.test(c)) return 'left';
+    return '';
+  });
+}
+
+function parseInline(text) {
+  // Inline code first — protect literal content from further parsing
+  const codeSpans = [];
+  text = text.replace(/`([^`]+)`/g, function(m, code) {
+    codeSpans.push('<code>' + escapeHtml(code) + '</code>');
+    return '\x00C' + (codeSpans.length - 1) + '\x00';
+  });
+  // Images
+  text = text.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1">');
+  // Links
+  text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+  // Bold + italic
+  text = text.replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>');
+  text = text.replace(/___(.+?)___/g, '<strong><em>$1</em></strong>');
+  // Bold
+  text = text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  text = text.replace(/__(.+?)__/g, '<strong>$1</strong>');
+  // Italic (asterisk)
+  text = text.replace(/\*(.+?)\*/g, '<em>$1</em>');
+  // Italic (underscore) — only when not surrounded by word characters
+  text = text.replace(/(?<!\w)_([^\s_](?:.*?[^\s_])?)_(?!\w)/g, '<em>$1</em>');
+  // Strikethrough
+  text = text.replace(/~~(.+?)~~/g, '<del>$1</del>');
+  // Line breaks
+  text = text.replace(/  \n/g, '<br>');
+  // Restore inline code spans
+  text = text.replace(/\x00C(\d+)\x00/g, function(m, idx) {
+    return codeSpans[parseInt(idx)];
+  });
+  return text;
+}
+
+function escapeHtml(str) {
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// ── UI Logic ──
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const doc = document.getElementById('document');
+const filenameEl = document.getElementById('filename');
+const openBtn = document.getElementById('openBtn');
+const themeBtn = document.getElementById('themeBtn');
+
+let lastRawMarkdown = '';
+
+function renderMarkdown(md) {
+  lastRawMarkdown = md;
+  doc.innerHTML = parseMarkdown(md);
+  doc.classList.add('visible');
+  dropzone.classList.add('hidden');
+  const firstH1 = doc.querySelector('h1');
+  if (firstH1) document.title = firstH1.textContent;
+}
+
+function loadFile(file) {
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    renderMarkdown(e.target.result);
+    filenameEl.textContent = file.name;
+    filenameEl.classList.add('visible');
+  };
+  reader.readAsText(file);
+}
+
+function rerender() {
+  if (!lastRawMarkdown) return;
+  const scrollY = window.scrollY;
+  doc.innerHTML = parseMarkdown(lastRawMarkdown);
+  window.scrollTo(0, scrollY);
+}
+
+// Dropzone click
+dropzone.addEventListener('click', () => fileInput.click());
+openBtn.addEventListener('click', () => fileInput.click());
+
+// File input
+fileInput.addEventListener('change', (e) => {
+  if (e.target.files[0]) loadFile(e.target.files[0]);
+});
+
+// Drag and drop
+dropzone.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  dropzone.classList.add('drag-over');
+});
+
+dropzone.addEventListener('dragleave', () => {
+  dropzone.classList.remove('drag-over');
+});
+
+dropzone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropzone.classList.remove('drag-over');
+  if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+});
+
+// Also allow drop on entire body when document is showing
+document.body.addEventListener('dragover', (e) => e.preventDefault());
+document.body.addEventListener('drop', (e) => {
+  e.preventDefault();
+  if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+});
+
+// Re-render
+const rerenderBtn = document.getElementById('rerenderBtn');
+rerenderBtn.addEventListener('click', rerender);
+
+// Show re-render button once a file is loaded
+const origLoadFile = loadFile;
+loadFile = function(file) {
+  origLoadFile(file);
+  rerenderBtn.style.display = '';
+};
+
+// Ctrl+R / Cmd+R to re-render instead of page reload
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'r') {
+    if (lastRawMarkdown) {
+      e.preventDefault();
+      rerender();
+    }
+  }
+});
+
+// Theme — init from system preference
+let dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+document.documentElement.classList.toggle('dark', dark);
+themeBtn.innerHTML = dark ? '&#9788;' : '&#9790;';
+
+// Follow system changes (e.g. OS switches to night mode)
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+  dark = e.matches;
+  document.documentElement.classList.toggle('dark', dark);
+  themeBtn.innerHTML = dark ? '&#9788;' : '&#9790;';
+});
+
+// Manual toggle overrides
+themeBtn.addEventListener('click', () => {
+  dark = !dark;
+  document.documentElement.classList.toggle('dark', dark);
+  themeBtn.innerHTML = dark ? '&#9788;' : '&#9790;';
+});
+</script>
+
+</body>
+</html>
