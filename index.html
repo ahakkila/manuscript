@@ -627,7 +627,7 @@
     outline: 2px solid transparent;
     padding: 2px 8px;
     margin: 0 -8px;
-    cursor: text;
+    cursor: default;
   }
 
   .block:hover {
@@ -660,13 +660,13 @@
   }
 
   .block-ctrl {
-    width: 22px;
-    height: 22px;
+    width: 30px;
+    height: 30px;
     border-radius: 50%;
     border: 1px solid var(--border);
     background: var(--bg);
     color: var(--text-muted);
-    font-size: 13px;
+    font-size: 16px;
     line-height: 1;
     cursor: pointer;
     display: flex;
@@ -1088,14 +1088,14 @@ function renderBlocksToDOM() {
     const controls = document.createElement('div');
     controls.className = 'block-controls';
     controls.innerHTML =
+      '<button class="block-ctrl edit-block" title="Edit block">&#9998;</button>' +
       '<button class="block-ctrl add-above" title="Add block above">+</button>' +
       '<button class="block-ctrl delete-block" title="Delete block">\u00d7</button>' +
       '<button class="block-ctrl add-below" title="Add block below">+</button>';
     wrapper.appendChild(controls);
 
-    wrapper.addEventListener('click', (e) => {
-      if (e.target.closest('.block-controls') || e.target.closest('a')) return;
-      if (wrapper.classList.contains('editing')) return;
+    controls.querySelector('.edit-block').addEventListener('click', (e) => {
+      e.stopPropagation();
       startBlockEdit(idx);
     });
 
