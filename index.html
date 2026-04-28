@@ -630,7 +630,7 @@
     cursor: default;
   }
 
-  .block:hover {
+  .edit-mode .block:hover {
     outline: 2px solid var(--border);
     background: var(--dropzone-bg);
   }
@@ -653,7 +653,7 @@
     transition: opacity 0.15s ease;
   }
 
-  .block:hover .block-controls,
+  .edit-mode .block:hover .block-controls,
   .block.editing .block-controls {
     opacity: 1;
     pointer-events: auto;
@@ -720,6 +720,7 @@
   <div class="toolbar-actions">
     <button class="btn" id="openBtn">Open File</button>
 <button class="btn" id="editBtn" style="display:none" title="Edit (Ctrl+E)">Edit</button>
+    <button class="btn" id="sourceBtn" style="display:none" title="Edit raw markdown">Source</button>
     <button class="btn" id="saveBtn" style="display:none" title="Save (Ctrl+S)">Save</button>
     <button class="btn theme-toggle" id="themeBtn" title="Toggle dark mode">&#9790;</button>
   </div>
@@ -1055,6 +1056,7 @@ let lastRawMarkdown = '';
 let currentFilename = 'document.md';
 let currentHash = '';  // empty = no unsaved edits in localStorage
 let editing = false;
+let editMode = false;
 let blocks = [];
 
 function renderMarkdown(md) {
@@ -1085,32 +1087,34 @@ function renderBlocksToDOM() {
     wrapper.dataset.index = idx;
     wrapper.innerHTML = block.html;
 
-    const controls = document.createElement('div');
-    controls.className = 'block-controls';
-    controls.innerHTML =
-      '<button class="block-ctrl edit-block" title="Edit block">&#9998;</button>' +
-      '<button class="block-ctrl add-above" title="Add block above">+</button>' +
-      '<button class="block-ctrl delete-block" title="Delete block">\u00d7</button>' +
-      '<button class="block-ctrl add-below" title="Add block below">+</button>';
-    wrapper.appendChild(controls);
+    if (editMode) {
+      const controls = document.createElement('div');
+      controls.className = 'block-controls';
+      controls.innerHTML =
+        '<button class="block-ctrl edit-block" title="Edit block">&#9998;</button>' +
+        '<button class="block-ctrl add-above" title="Add block above">+</button>' +
+        '<button class="block-ctrl delete-block" title="Delete block">\u00d7</button>' +
+        '<button class="block-ctrl add-below" title="Add block below">+</button>';
+      wrapper.appendChild(controls);
 
-    controls.querySelector('.edit-block').addEventListener('click', (e) => {
-      e.stopPropagation();
-      startBlockEdit(idx);
-    });
+      controls.querySelector('.edit-block').addEventListener('click', (e) => {
+        e.stopPropagation();
+        startBlockEdit(idx);
+      });
 
-    controls.querySelector('.delete-block').addEventListener('click', (e) => {
-      e.stopPropagation();
-      deleteBlock(idx);
-    });
-    controls.querySelector('.add-above').addEventListener('click', (e) => {
-      e.stopPropagation();
-      insertBlock(idx, 'above');
-    });
-    controls.querySelector('.add-below').addEventListener('click', (e) => {
-      e.stopPropagation();
-      insertBlock(idx, 'below');
-    });
+      controls.querySelector('.delete-block').addEventListener('click', (e) => {
+        e.stopPropagation();
+        deleteBlock(idx);
+      });
+      controls.querySelector('.add-above').addEventListener('click', (e) => {
+        e.stopPropagation();
+        insertBlock(idx, 'above');
+      });
+      controls.querySelector('.add-below').addEventListener('click', (e) => {
+        e.stopPropagation();
+        insertBlock(idx, 'below');
+      });
+    }
 
     doc.appendChild(wrapper);
   });
@@ -1368,9 +1372,19 @@ document.body.addEventListener('drop', (e) => {
 // ── Edit / Save ──
 const editor = document.getElementById('editor');
 const editBtn = document.getElementById('editBtn');
+const sourceBtn = document.getElementById('sourceBtn');
 const saveBtn = document.getElementById('saveBtn');
 
-function toggleEdit() {
+function toggleEditMode() {
+  if (!lastRawMarkdown && !blocks.length) return;
+  editMode = !editMode;
+  doc.classList.toggle('edit-mode', editMode);
+  editBtn.textContent = editMode ? 'Done' : 'Edit';
+  sourceBtn.style.display = editMode ? '' : 'none';
+  renderBlocksToDOM();
+}
+
+function toggleRawEditor() {
   if (!lastRawMarkdown && !blocks.length) return;
   editing = !editing;
   if (editing) {
@@ -1378,14 +1392,17 @@ function toggleEdit() {
     editor.value = lastRawMarkdown;
     doc.classList.remove('visible');
     editor.classList.add('visible');
-    editBtn.textContent = 'Preview';
-    editor.focus();
+    editBtn.style.display = 'none';
+    sourceBtn.textContent = 'Preview';
   } else {
     const prevRaw = lastRawMarkdown;
     lastRawMarkdown = editor.value;
     editor.classList.remove('visible');
     renderMarkdown(lastRawMarkdown);
-    editBtn.textContent = 'Edit';
+    doc.classList.add('edit-mode');
+    editBtn.style.display = '';
+    editBtn.textContent = 'Done';
+    sourceBtn.textContent = 'Source';
     // Auto-save if content changed
     if (lastRawMarkdown !== prevRaw) {
       if (!currentHash) {
@@ -1415,7 +1432,8 @@ function saveFile() {
   updateDirtyIndicator(false);
 }
 
-editBtn.addEventListener('click', toggleEdit);
+editBtn.addEventListener('click', toggleEditMode);
+sourceBtn.addEventListener('click', toggleRawEditor);
 saveBtn.addEventListener('click', saveFile);
 
 // Keyboard shortcuts
@@ -1423,7 +1441,11 @@ document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key === 'e') {
     if (lastRawMarkdown) {
       e.preventDefault();
-      toggleEdit();
+      if (editing) {
+        toggleRawEditor(); // close raw editor
+      } else {
+        toggleEditMode();
+      }
     }
   }
   if ((e.ctrlKey || e.metaKey) && e.key === 's') {
