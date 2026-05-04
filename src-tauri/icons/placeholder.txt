@@ -1,0 +1,2 @@
+Placeholder icons are generated from `src-tauri/icons/icon.svg`.
+Replace them with real application icons before distributing signed desktop bundles.

@@ -1054,10 +1054,15 @@ const recentFiles = document.getElementById('recentFiles');
 
 let lastRawMarkdown = '';
 let currentFilename = 'document.md';
+let currentFilePath = '';
 let currentHash = '';  // empty = no unsaved edits in localStorage
 let editing = false;
 let editMode = false;
 let blocks = [];
+
+function basename(filePath) {
+  return String(filePath).split(/[/\\]/).pop() || 'document.md';
+}
 
 function renderMarkdown(md) {
   lastRawMarkdown = md;
@@ -1220,8 +1225,9 @@ function insertBlock(idx, position) {
   startBlockEdit(insertIdx);
 }
 
-function openDocument(filename, hash, content, hasUnsavedEdits) {
+function openDocument(filename, hash, content, hasUnsavedEdits, filePath) {
   currentFilename = filename;
+  currentFilePath = filePath || '';
   currentHash = hasUnsavedEdits ? hash : '';  // only set if loading unsaved work
   renderMarkdown(content);
   filenameEl.textContent = filename;
@@ -1231,28 +1237,28 @@ function openDocument(filename, hash, content, hasUnsavedEdits) {
   updateDirtyIndicator(hasUnsavedEdits);
 }
 
+function importDocument(filename, content, filePath) {
+  const hash = hashContent(content);
+  const saved = getDoc(hash);
+
+  if (saved !== null && saved !== content) {
+    showConflictDialog(filename, hash, content, saved, filePath);
+  } else if (saved !== null) {
+    openDocument(filename, hash, content, false, filePath);
+  } else {
+    openDocument(filename, hash, content, false, filePath);
+  }
+}
+
 function loadFile(file) {
   const reader = new FileReader();
   reader.onload = function(e) {
-    const content = e.target.result;
-    const hash = hashContent(content);
-    const saved = getDoc(hash);
-
-    if (saved !== null && saved !== content) {
-      // Same original file was imported before and has unsaved edits — ask
-      showConflictDialog(file.name, hash, content, saved);
-    } else if (saved !== null) {
-      // Re-import of unchanged file (no edits were made, or edits match)
-      openDocument(file.name, hash, content, false);
-    } else {
-      // Fresh import — no localStorage entry
-      openDocument(file.name, hash, content, false);
-    }
+    importDocument(file.name, e.target.result, '');
   };
   reader.readAsText(file);
 }
 
-function showConflictDialog(filename, hash, freshContent, savedContent) {
+function showConflictDialog(filename, hash, freshContent, savedContent, filePath) {
   const overlay = document.createElement('div');
   overlay.className = 'conflict-overlay';
   overlay.innerHTML =
@@ -1271,13 +1277,13 @@ function showConflictDialog(filename, hash, freshContent, savedContent) {
 
   overlay.querySelector('#conflictSaved').addEventListener('click', () => {
     overlay.remove();
-    openDocument(filename, hash, savedContent, true);
+    openDocument(filename, hash, savedContent, true, filePath);
   });
   overlay.querySelector('#conflictFresh').addEventListener('click', () => {
     overlay.remove();
     // Replace: delete old entry, start fresh
     removeDoc(hash);
-    openDocument(filename, hash, freshContent, false);
+    openDocument(filename, hash, freshContent, false, filePath);
   });
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) overlay.remove();
@@ -1290,7 +1296,7 @@ function loadFromStorage(hash) {
   if (!entry) return;
   const content = getDoc(hash);
   if (content === null) return;
-  openDocument(entry.filename, hash, content, true);
+  openDocument(entry.filename, hash, content, true, '');
 }
 
 function renderRecentFiles() {
@@ -1337,13 +1343,14 @@ function renderRecentFiles() {
 // Dropzone click (only on the icon/label area, not recent files)
 dropzone.addEventListener('click', (e) => {
   if (e.target.closest('.recent-files')) return;
-  fileInput.click();
+  openFile();
 });
-openBtn.addEventListener('click', () => fileInput.click());
+openBtn.addEventListener('click', () => openFile());
 
 // File input
 fileInput.addEventListener('change', (e) => {
   if (e.target.files[0]) loadFile(e.target.files[0]);
+  e.target.value = '';
 });
 
 // Drag and drop
@@ -1368,6 +1375,60 @@ document.body.addEventListener('drop', (e) => {
   e.preventDefault();
   if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
 });
+
+async function openFile() {
+  const tauri = window.__TAURI__;
+  if (tauri && tauri.core && tauri.dialog && typeof tauri.dialog.open === 'function') {
+    try {
+      const selectedPath = await tauri.dialog.open({
+        title: 'Open Markdown File',
+        multiple: false,
+        filters: [
+          { name: 'Markdown', extensions: ['md', 'markdown', 'txt'] }
+        ]
+      });
+      if (!selectedPath || Array.isArray(selectedPath)) return;
+
+      const imported = await tauri.core.invoke('read_markdown_file', {
+        path: selectedPath
+      });
+      importDocument(imported.filename, imported.content, selectedPath);
+    } catch (error) {
+      console.error(error);
+      alert(typeof error === 'string' ? error : 'Failed to open file.');
+    }
+    return;
+  }
+
+  fileInput.click();
+}
+
+async function initTauriFileDrop() {
+  const tauri = window.__TAURI__;
+  if (!tauri || !tauri.window || !tauri.core) return;
+
+  const currentWindow = tauri.window.getCurrentWindow();
+  await currentWindow.onDragDropEvent(async (event) => {
+    const payload = event.payload;
+    if (payload.type === 'over') {
+      dropzone.classList.add('drag-over');
+      return;
+    }
+
+    dropzone.classList.remove('drag-over');
+    if (payload.type !== 'drop' || !payload.paths.length) return;
+
+    try {
+      const imported = await tauri.core.invoke('read_markdown_file', {
+        path: payload.paths[0]
+      });
+      importDocument(imported.filename, imported.content, payload.paths[0]);
+    } catch (error) {
+      console.error(error);
+      alert(typeof error === 'string' ? error : 'Failed to open dropped file.');
+    }
+  });
+}
 
 // ── Edit / Save ──
 const editor = document.getElementById('editor');
@@ -1415,17 +1476,46 @@ function toggleRawEditor() {
   }
 }
 
-function saveFile() {
+async function saveFile() {
   if (!lastRawMarkdown && !editing && !blocks.length) return;
   if (!editing) syncRawFromBlocks();
   const content = editing ? editor.value : lastRawMarkdown;
-  const blob = new Blob([content], { type: 'text/markdown' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = currentFilename;
-  a.click();
-  URL.revokeObjectURL(url);
+
+  const tauri = window.__TAURI__;
+  if (tauri && tauri.core && tauri.dialog && typeof tauri.dialog.save === 'function') {
+    try {
+      const targetPath = await tauri.dialog.save({
+        title: 'Save Markdown File',
+        defaultPath: currentFilePath || currentFilename,
+        filters: [
+          { name: 'Markdown', extensions: ['md', 'markdown'] },
+          { name: 'Text', extensions: ['txt'] }
+        ]
+      });
+      if (!targetPath) return;
+
+      await tauri.core.invoke('write_markdown_file', {
+        path: targetPath,
+        content
+      });
+      currentFilePath = targetPath;
+      currentFilename = basename(targetPath);
+      filenameEl.textContent = currentFilename;
+      filenameEl.classList.add('visible');
+    } catch (error) {
+      console.error(error);
+      alert(typeof error === 'string' ? error : 'Failed to save file.');
+      return;
+    }
+  } else {
+    const blob = new Blob([content], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = currentFilename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   // Saved to disk — clear localStorage entry
   clearCurrentDoc();
@@ -1477,6 +1567,8 @@ themeBtn.addEventListener('click', () => {
   document.documentElement.classList.toggle('dark', dark);
   themeBtn.innerHTML = dark ? '&#9788;' : '&#9790;';
 });
+
+initTauriFileDrop().catch((error) => console.error(error));
 </script>
 
 </body>

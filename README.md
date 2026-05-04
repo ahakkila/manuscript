@@ -1,89 +1,201 @@
 # Manuscript
 
-A self-contained markdown previewer and editor in a single HTML file. No build tools, no dependencies, no server — just open `index.html` in a browser.
+Manuscript is a self-contained markdown viewer and editor built as a single static `index.html` file. This repository now also includes a minimal Tauri v2 wrapper so the same frontend can be run as a desktop application on Windows, macOS, and Linux without rewriting the app or adding a frontend framework.
+
+## Project Overview
+
+- Frontend type: plain static HTML/CSS/JavaScript app
+- Frontend entry point: `index.html`
+- Desktop wrapper: Tauri v2 in `src-tauri/`
+- Frontend build output for Tauri: `dist/`
+- Package manager used in this repo: `npm`
+
+The existing markdown viewer behavior is preserved. File opening still uses the browser-style file input and drag-and-drop flow already present in the app, so no extra Tauri filesystem plugins or broad filesystem permissions were added.
 
 ## Features
 
 ### Markdown Preview
 
-Drop a `.md`, `.markdown`, or `.txt` file onto the page (or click to browse) to render it with typographic styling. Supports:
+Drop a `.md`, `.markdown`, or `.txt` file onto the page, or click to browse, to render it with typographic styling. Supports:
 
-- Headings (h1–h6)
+- Headings (h1-h6)
 - Paragraphs, bold, italic, strikethrough
-- Inline code and fenced code blocks (with language annotation)
+- Inline code and fenced code blocks
 - Blockquotes
-- Ordered and unordered lists (with nesting)
-- Tables (with column alignment)
+- Ordered and unordered lists
+- Tables with alignment
 - Images and links
 - Horizontal rules
-- YAML frontmatter (stripped automatically)
+- YAML frontmatter stripping
 
-### Block Editing
+### Editing
 
-Click any rendered block (paragraph, heading, list, etc.) to edit just that block's raw markdown in an inline textarea.
+- Inline block editing
+- Full-document source editing
+- Auto-save to `localStorage`
+- Unsaved work recovery
+- Dirty file indicator
+- Dark mode
+- Print-friendly layout
 
-- **Ctrl+Enter** or **click away** (blur) — commits the edit
-- **Escape** — cancels and reverts to the previous content
-- Editing a block to empty deletes it
-- A single block can be split into multiple blocks by adding blank lines
+## Prerequisites
 
-Each block shows hover controls in the top-right corner:
+### Node.js
 
-- **+** (above) — insert a new block above and open it for editing
-- **x** — delete the block
-- **+** (below) — insert a new block below and open it for editing
+Install a current Node.js release. The local static development/build scripts and the Tauri CLI use Node.
 
-### Full-File Editing
+### Rust
 
-The **Edit** button (or **Ctrl+E**) switches to a full-document textarea editor for bulk changes. Click **Preview** (or Ctrl+E again) to return to the rendered view.
+Install Rust with `rustup` so `cargo` is available in your shell.
 
-### Save
+### Tauri System Dependencies
 
-**Save** button (or **Ctrl+S**) downloads the current markdown content as a file, preserving the original filename.
+Install the platform dependencies documented by Tauri for v2:
 
-### Auto-Save and Recovery
+- Windows: Visual Studio C++ build tools and WebView2
+- macOS: Xcode Command Line Tools
+- Linux: GTK/WebKit2GTK development packages required by Tauri/WebKit
 
-Edits are automatically saved to `localStorage` so unsaved work survives page reloads and browser crashes.
+Official dependency guide:
 
-**How it works:**
+- <https://tauri.app/start/prerequisites/>
 
-1. When a file is imported, a hash (djb2) of its content is computed as an identity key.
-2. No `localStorage` entry is created until the first actual edit is made.
-3. On each edit, the modified content is saved under the original content's hash.
-4. When the file is saved (downloaded), the `localStorage` entry is deleted — clean slate.
-5. If editing continues after a save, a new entry is created using the hash of the last saved content.
+## Install
 
-**Re-import detection:**
+1. Install Node.js and Rust.
+2. Install project dependencies:
 
-- Re-importing a file whose hash matches an existing `localStorage` entry (i.e., there are unsaved edits) shows a conflict dialog: **Load Saved** or **Replace with New**.
-- Re-importing a file with no matching entry is treated as a fresh import.
-- Multiple files with the same filename but different content are tracked independently by content hash.
+```bash
+npm install
+```
 
-**Unsaved work list:**
+## Development
 
-The drop zone shows an "Unsaved work" section listing any documents with pending edits. Click to resume editing, or click **x** to discard.
+Run the desktop app in development mode:
 
-**Dirty indicator:**
+```bash
+npm run tauri:dev
+```
 
-The filename in the toolbar shows an asterisk (`*`) and italic styling when there are unsaved edits.
+What this does:
 
-### Dark Mode
+- starts the local static dev server at `http://127.0.0.1:1420`
+- points Tauri at that dev URL
+- opens the desktop shell around the existing frontend
 
-Follows the system color scheme by default. Click the moon/sun button in the toolbar to toggle manually.
+If you only want to run the frontend server without Tauri:
 
-### Print
+```bash
+npm run dev
+```
 
-`Ctrl+P` produces a clean printable layout with no toolbar or editing UI.
+## Production Build
 
-## Usage
+Build the static frontend and then the desktop bundles:
 
-Open `index.html` in any modern browser. No installation required.
+```bash
+npm run tauri:build
+```
 
-## Storage
+If you want to test only the frontend build step:
 
-All data is stored in the browser's `localStorage` under the `manuscript:` prefix. Keys:
+```bash
+npm run build
+```
 
-- `manuscript:index` — JSON array of `{hash, filename, lastSaved}` entries
-- `manuscript:doc:<hash>` — the markdown content for each unsaved document
+## Build Artifacts
 
-The storage limit is ~5 MB per origin, which is sufficient for markdown files. Saving (downloading) a file removes its entry from storage.
+- Frontend build output: `dist/`
+- Tauri build output: `src-tauri/target/`
+- Desktop bundle artifacts: `src-tauri/target/release/bundle/`
+
+## Platform Build Notes
+
+- Windows installers/bundles should be built on Windows.
+- macOS installers/bundles should be built on macOS.
+- Linux packages should be built on Linux.
+
+Cross-platform packaging is not the default workflow for Tauri desktop bundles. Build each platform on that platform unless you have a separate cross-compilation/signing setup.
+
+## Troubleshooting
+
+### `cargo` or Rust Is Missing
+
+If `npm run tauri:dev` or `npm run tauri:build` fails with a missing Rust or `cargo` error, install Rust first:
+
+- <https://www.rust-lang.org/tools/install>
+
+Then open a new shell and confirm:
+
+```bash
+cargo --version
+```
+
+### WebView or System Libraries Are Missing
+
+If Tauri fails during compile or launch, the usual cause is missing platform dependencies:
+
+- Windows: install WebView2 and Visual Studio C++ tooling
+- macOS: install Xcode Command Line Tools
+- Linux: install the required WebKit2GTK/GTK development packages from Tauri's prerequisites guide
+
+### Frontend Build Output Path Mismatch
+
+Tauri is configured to use:
+
+- `devUrl`: `http://127.0.0.1:1420`
+- `frontendDist`: `../dist`
+
+If you move the frontend files or change the output directory, update `src-tauri/tauri.conf.json` to match.
+
+### App Opens a Blank Window
+
+Common causes:
+
+- `npm run build` did not create `dist/index.html`
+- `npm run dev` is not running when using `tauri dev`
+- the frontend file path changed but `frontendDist` still points to `../dist`
+- Tauri CSP/security settings were tightened even though the app uses inline `<style>` and `<script>` blocks
+
+The current Tauri config leaves CSP disabled with `"csp": null` because the existing app is a single self-contained HTML file with inline code.
+
+## Customization
+
+### Change the App Name
+
+Update:
+
+- `productName` in `src-tauri/tauri.conf.json`
+- `name` in `package.json` if you want the npm package name to match
+- `[package].name` in `src-tauri/Cargo.toml` if you also want to rename the Rust package/binary
+
+### Change the Bundle Identifier
+
+Update `identifier` in `src-tauri/tauri.conf.json`.
+
+### Change the Icons
+
+Placeholder icons live in `src-tauri/icons/`.
+
+- `icon.svg` is the source placeholder icon
+- `icon-32.png`, `icon-128.png`, `icon-256.png`, and `icon.ico` are generated placeholders
+
+For production branding, replace these with real app icons. On macOS you should also generate a proper `.icns` asset before distributing signed bundles.
+
+### Change the Window Size
+
+Update the main window settings in `src-tauri/tauri.conf.json`:
+
+- `width`
+- `height`
+- `minWidth`
+- `minHeight`
+- `title`
+
+## Browser-Only Usage
+
+The original zero-build workflow still works:
+
+1. Open `index.html` directly in a browser.
+2. Drop or browse for a markdown file.
+3. Edit and save as before.

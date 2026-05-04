@@ -1,0 +1,17 @@
+{
+  "name": "manuscript",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Desktop wrapper and static tooling for the Manuscript markdown viewer.",
+  "scripts": {
+    "dev": "node scripts/dev-server.mjs",
+    "build": "node scripts/build.mjs",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build",
+    "install:local": "npm run tauri:build && cp src-tauri/target/release/manuscript ~/.local/bin/manuscript"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0"
+  }
+}
