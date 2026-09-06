@@ -32,6 +32,8 @@ Drop a `.md`, `.markdown`, or `.txt` file onto the page, or click to browse, to 
 
 - Inline block editing
 - Full-document source editing
+- Workspace mode for structured markdown folders
+- Relative markdown links between workspace files
 - Auto-save to `localStorage`
 - Unsaved work recovery
 - Dirty file indicator
@@ -88,6 +90,18 @@ If you only want to run the frontend server without Tauri:
 ```bash
 npm run dev
 ```
+
+For browser-based workspace editing, run the sandboxed localhost workspace server
+with an explicit documentation folder:
+
+```bash
+npm run workspace -- ./docs
+```
+
+The workspace server binds to `127.0.0.1`, serves the same static app, and exposes
+only a narrow markdown file API for the selected folder. Relative links to
+`.md`, `.markdown`, or `.txt` files open inside Manuscript, while external links
+continue to behave like normal browser links.
 
 ## Production Build
 
@@ -199,3 +213,11 @@ The original zero-build workflow still works:
 1. Open `index.html` directly in a browser.
 2. Drop or browse for a markdown file.
 3. Edit and save as before.
+
+For linked documentation folders, use the localhost workspace server instead:
+
+```bash
+npm run workspace -- /path/to/docs
+```
+
+Then open `http://127.0.0.1:1420`.

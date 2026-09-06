@@ -5,6 +5,7 @@
   "description": "Desktop wrapper and static tooling for the Manuscript markdown viewer.",
   "scripts": {
     "dev": "node scripts/dev-server.mjs",
+    "workspace": "node scripts/workspace-server.mjs",
     "build": "node scripts/build.mjs",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
